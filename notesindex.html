@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notes — JS</title>
+  <style>
+    :root {
+      --apple-yellow: #f5b914;
+      --apple-yellow-soft: #fffbeb;
+      --sidebar-bg: #f6f6f6;
+      --paper-bg: #ffffff;
+      --border: #e5e5ea;
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --code-bg: #1c1c1e;
+      --code-fg: #f5f5f7;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: #e9e9ee;
+      color: var(--text);
+      line-height: 1.6;
+      padding: 20px;
+    }
+
+    .notes-window {
+      max-width: 1180px;
+      min-height: 80vh;
+      margin: 0 auto;
+      background: var(--paper-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
+      display: grid;
+      grid-template-columns: 280px 1fr;
+    }
+
+    .sidebar {
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      max-height: 92vh;
+    }
+
+    .sidebar-top {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      background: #fbfbfd;
+    }
+
+    .sidebar-top h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .yellow-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--apple-yellow);
+      display: inline-block;
+    }
+
+    .sidebar-top p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .note-list {
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .note-item {
+      text-align: left;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 9px;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+
+    .note-item:hover {
+      background: #ebebef;
+    }
+
+    .note-item.active {
+      background: var(--apple-yellow);
+      color: #1c1c1e;
+      font-weight: 600;
+    }
+
+    .note-item-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      display: block;
+    }
+
+    .note-item-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+      display: block;
+    }
+
+    .note-item.active .note-item-sub {
+      color: #2d2300;
+    }
+
+    .main-pane {
+      display: flex;
+      flex-direction: column;
+      perspective: 1600px;
+    }
+
+    .top-bar {
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      background: #fbfbfd;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .level-switcher {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .level-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .level-btn,
+    .mode-btn {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .level-btn.active,
+    .mode-btn.active {
+      background: var(--apple-yellow);
+      border-color: var(--apple-yellow);
+      color: #1c1c1e;
+    }
+
+    .page-view {
+      padding: 24px 30px 34px;
+      transform-origin: left center;
+      backface-visibility: hidden;
+    }
+
+    .page-view.turn-fwd {
+      animation: turnFwd 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .page-view.turn-back {
+      animation: turnBack 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes turnFwd {
+      0% { opacity: 0.35; transform: rotateY(-20deg) scale(0.99); }
+      100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+    }
+
+    @keyframes turnBack {
+      0% { opacity: 0.35; transform: rotateY(20deg) scale(0.99); }
+      100% { opacity: 1; transform: rotateY(0deg) scale(1); }
+    }
+
+    .page-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .page-title {
+      font-size: 1.7rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--apple-yellow);
+      color: #1c1c1e;
+      padding: 4px 11px;
+      border-radius: 999px;
+    }
+
+    .note-box {
+      border: 1px solid var(--border);
+      background: var(--apple-yellow-soft);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+    }
+
+    .note-box h2 {
+      font-size: 1.15rem;
+      margin-bottom: 8px;
+    }
+
+    ul {
+      padding-left: 20px;
+    }
+
+    li {
+      margin-bottom: 6px;
+    }
+
+    pre {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      padding: 12px 14px;
+      border-radius: 9px;
+      overflow-x: auto;
+      margin-top: 10px;
+      font-size: 0.86rem;
+    }
+
+    code {
+      font-family: "SF Mono", Menlo, Consolas, Monaco, monospace;
+    }
+
+    .playground-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .panel-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-header h3 {
+      font-size: 1rem;
+    }
+
+    .editor-area {
+      width: 100%;
+      min-height: 230px;
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border: 1px solid #2c2c2e;
+      border-radius: 9px;
+      padding: 12px;
+      font-family: "SF Mono", Menlo, Consolas, Monaco, monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .mini-html-input {
+      width: 100%;
+      min-height: 76px;
+      background: #fbfbfd;
+      color: var(--text);
+      border: 1px solid #d1d1d6;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-family: "SF Mono", Menlo, Consolas, Monaco, monospace;
+      font-size: 0.82rem;
+      resize: vertical;
+    }
+
+    .preview-frame {
+      width: 100%;
+      min-height: 190px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: #ffffff;
+    }
+
+    .console-box {
+      background: var(--code-bg);
+      color: #e5e5ea;
+      border-radius: 9px;
+      padding: 10px 12px;
+      min-height: 92px;
+      max-height: 150px;
+      overflow-y: auto;
+      font-family: "SF Mono", Menlo, Consolas, Monaco, monospace;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-secondary {
+      background: #f2f2f7;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 13px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .custom-section {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      background: #ffffff;
+      margin-bottom: 20px;
+    }
+
+    .custom-section h3 {
+      font-size: 1.05rem;
+      margin-bottom: 10px;
+    }
+
+    .add-form {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .add-form input,
+    .add-form textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d1d1d6;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.9rem;
+    }
+
+    .add-form textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .btn-primary {
+      justify-self: start;
+      background: var(--apple-yellow);
+      color: #1c1c1e;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .custom-note-card {
+      border: 1px solid var(--border);
+      background: #fbfbfd;
+      border-radius: 9px;
+      padding: 12px 14px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .custom-note-title {
+      font-weight: 700;
+      font-size: 0.92rem;
+    }
+
+    .custom-note-body {
+      font-size: 0.88rem;
+      color: #333336;
+      white-space: pre-wrap;
+      margin-top: 3px;
+    }
+
+    .delete-btn {
+      background: #f2f2f7;
+      color: #b91c1c;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pager {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .pager-btn {
+      background: #f2f2f7;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pager-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    @media (max-width: 900px) {
+      .playground-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 800px) {
+      .notes-window {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        max-height: 210px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .page-view {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="notes-window">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <h1><span class="yellow-dot"></span> Notes</h1>
+        <p id="sidebar-subtitle">Beginner Page</p>
+      </div>
+      <div class="note-list" id="lesson-list" role="tablist" aria-label="Lesson tabs"></div>
+    </aside>
+
+    <main class="main-pane">
+      <div class="top-bar">
+        <div class="level-switcher" role="group" aria-label="Skill level pages">
+          <span class="level-label">Skill Page:</span>
+          <button type="button" class="level-btn active" data-level="beginner" onclick="openLevelPage('beginner')">Beginner</button>
+          <button type="button" class="level-btn" data-level="intermediate" onclick="openLevelPage('intermediate')">Intermediate</button>
+          <button type="button" class="level-btn" data-level="pro" onclick="openLevelPage('pro')">Pro</button>
+        </div>
+
+        <div class="level-switcher" role="group" aria-label="View mode">
+          <button type="button" class="mode-btn active" id="mode-notes-btn" onclick="switchMode('notes')">Notes</button>
+          <button type="button" class="mode-btn" id="mode-try-btn" onclick="switchMode('try')">Try &amp; Preview</button>
+          <span id="page-indicator" style="font-size:0.82rem;color:var(--muted);font-weight:600;margin-left:6px;">Beginner • Lesson 1</span>
+        </div>
+      </div>
+
+      <article class="page-view" id="page-view"></article>
+    </main>
+  </div>
+
+  <script>
+    const lessons = [
+      {
+        title: "1. JavaScript Basics",
+        time: "0:02:01",
+        starterHtml: "<h3 id='greeting'>Hello!</h3>\n<button id='btn'>Click me</button>",
+        beginner: {
+          points: [
+            "HTML = structure, CSS = styling, JavaScript = actions and interactivity.",
+            "Statements run top-to-bottom."
+          ],
+          code: 'console.log("Hello, JavaScript!");\ndocument.querySelector("#btn").addEventListener("click", () => {\n  document.querySelector("#greeting").textContent = "JavaScript ran!";\n});'
+        },
+        intermediate: {
+          points: [
+            "Scripts react to browser events like clicks, inputs, and timers.",
+            "Use defer or type=\"module\" so HTML loads before your script runs."
+          ],
+          code: 'const btn = document.querySelector("#btn");\nbtn.addEventListener("click", () => console.log("Button clicked!"));'
+        },
+        pro: {
+          points: [
+            "Track call stack, event loop, and microtasks to keep the UI responsive.",
+            "Avoid heavy synchronous work on initial load."
+          ],
+          code: 'queueMicrotask(() => console.log("Microtask run"));'
+        }
+      },
+      {
+        title: "2. Numbers and Math",
+        time: "00:14:48",
+        starterHtml: "<p id='math-out'>Result will appear here</p>",
+        beginner: {
+          points: [
+            "Numbers include whole numbers (integers, e.g., var age = 6;) and decimals (floats).",
+            "Use * for multiply, / for divide, ** for exponent, and % for remainder."
+          ],
+          code: "var age = 6;\nconsole.log(10 % 3); // 1\ndocument.querySelector('#math-out').textContent = 'Age + 4 = ' + (age + 4);"
+        },
+        intermediate: {
+          points: [
+            "Parentheses ( ) control precedence (*, /, % before +, -).",
+            "Watch out for NaN and decimal rounding in calculations."
+          ],
+          code: "const cents = Math.round(19.99 * 100);\nconsole.log('Cents:', cents);"
+        },
+        pro: {
+          points: [
+            "Use BigInt beyond safe integer bounds and integer minor units for money math.",
+            "Guard inputs against NaN and Infinity."
+          ],
+          code: "const bigNum = 9007199254740993n + 1n;\nconsole.log(bigNum.toString());"
+        }
+      },
+      {
+        title: "3. Strings",
+        time: "00:43:26",
+        starterHtml: "<p id='str-out'></p>",
+        beginner: {
+          points: [
+            "Text wrapped in single ('...'), double (\"...\"), or backtick (`...`) quotes.",
+            "Examples: var fire = \"Vulpix\"; and var school = \"OBMC\";."
+          ],
+          code: 'var fire = "Vulpix";\nvar school = "OBMC";\ndocument.querySelector("#str-out").textContent = fire + " at " + school;'
+        },
+        intermediate: {
+          points: [
+            "Template literals (`...`) use ${...} for clean interpolation.",
+            "Strings are immutable; methods return new strings."
+          ],
+          code: "const school = 'OBMC';\nconst msg = `Welcome to ${school}`;\nconsole.log(msg);\ndocument.querySelector('#str-out').textContent = msg;"
+        },
+        pro: {
+          points: [
+            "Account for UTF-16 code units vs. Unicode code points/graphemes.",
+            "Use Intl APIs for locale-aware sorting and text segmentation."
+          ],
+          code: 'const chars = [..."👨‍👩‍👧"];\nconsole.log("Segments:", chars.length);'
+        }
+      },
+      {
+        title: "4. HTML CSS Review, console.log",
+        time: "01:07:32",
+        starterHtml: "<div class='card'>Inspect the console below!</div>",
+        beginner: {
+          points: [
+            "HTML and CSS set up the page; console.log() prints values in the console.",
+            "Use it to check variables while learning."
+          ],
+          code: 'console.log("Checking output...");'
+        },
+        intermediate: {
+          points: [
+            "Use console.table(), console.warn(), and console.error() for clearer debugging.",
+            "Keep visual styling in CSS classes."
+          ],
+          code: 'console.table([{ name: "Ash", badges: 8 }]);'
+        },
+        pro: {
+          points: [
+            "Use breakpoints, logpoints, and performance tools for real diagnostics.",
+            "Keep production logs clean and free of sensitive values."
+          ],
+          code: 'console.assert(true, "Assertion passed");'
+        }
+      },
+      {
+        title: "5. Variables & Naming Rules (Identifiers)",
+        time: "01:51:06",
+        starterHtml: "<p id='info'></p>",
+        beginner: {
+          points: [
+            "Variables hold data; declare before use, assign with =, end with ;.",
+            "Identifiers allow letters, digits, _, and $; cannot start with a digit; case-sensitive (x vs X); no reserved words."
+          ],
+          code: 'var x = 100;\nvar school = "OBMC";\nconsole.log(x, school);\ndocument.querySelector("#info").textContent = `${school}: ${x}`;'
+        },
+        intermediate: {
+          points: [
+            "Prefer const by default and let when reassigning; var is function-scoped.",
+            "Use clear, descriptive names."
+          ],
+          code: "const schoolName = \"OBMC\";\nlet score = 100;\nconsole.log({ schoolName, score });"
+        },
+        pro: {
+          points: [
+            "Understand block scope, lexical scope, and the Temporal Dead Zone (TDZ).",
+            "Limit mutable shared state across features."
+          ],
+          code: "{\n  let val = 10;\n  console.log('Inside block:', val);\n}"
+        }
+      },
+      {
+        title: "6. Booleans and If-Statements",
+        time: "02:32:55",
+        starterHtml: "<p id='check-msg'></p>",
+        beginner: {
+          points: [
+            "Booleans are true or false (e.g., 123 == 123 is true).",
+            "Use if / else with comparisons and logical checks."
+          ],
+          code: 'if (123 == 123) {\n  console.log("True!");\n  document.querySelector("#check-msg").textContent = "Condition is true!";\n}'
+        },
+        intermediate: {
+          points: [
+            "Prefer === and !== over == and !=.",
+            "Understand falsy values and && / || short-circuiting."
+          ],
+          code: 'const inputName = "";\nconst name = inputName || "Student";\nconsole.log("Name:", name);'
+        },
+        pro: {
+          points: [
+            "Use ?? (nullish coalescing) when 0, \"\", or false are valid values.",
+            "Use early returns to keep logic flat and readable."
+          ],
+          code: "const config = { limit: 0 };\nconst limit = config.limit ?? 10;\nconsole.log('Limit:', limit);"
+        }
+      },
+      {
+        title: "7. Functions",
+        time: "03:34:12",
+        starterHtml: "<p id='fn-out'></p>",
+        beginner: {
+          points: [
+            "Group reusable steps under a name so you don't repeat code.",
+            "Pass inputs (parameters) and return a result."
+          ],
+          code: "function plusTen(n) {\n  return n + 10;\n}\nconst ans = plusTen(5);\nconsole.log(ans);\ndocument.querySelector('#fn-out').textContent = '5 + 10 = ' + ans;"
+        },
+        intermediate: {
+          points: [
+            "Use arrow functions (=>) and default parameters cleanly.",
+            "Keep each function focused on one task."
+          ],
+          code: "const greet = (user = \"there\") => `Hi, ${user}!`;\nconsole.log(greet('Class'));"
+        },
+        pro: {
+          points: [
+            "Isolate side effects from pure calculation functions.",
+            "Understand `this` binding rules across call styles."
+          ],
+          code: "const calcTotal = (price, qty) => price * qty;\nconsole.log(calcTotal(15, 3));"
+        }
+      },
+      {
+        title: "8. Objects",
+        time: "04:15:45",
+        starterHtml: "<p id='obj-out'></p>",
+        beginner: {
+          points: [
+            "Store related data as key: value pairs inside { }.",
+            "Read with dot notation (obj.key) or brackets (obj[\"key\"])."
+          ],
+          code: 'const trainer = { name: "Misty", type: "Water" };\nconsole.log(trainer.name);\ndocument.querySelector("#obj-out").textContent = `${trainer.name} (${trainer.type})`;'
+        },
+        intermediate: {
+          points: [
+            "Use destructuring and object spread ({ ...obj }).",
+            "Objects are copied/passed by reference."
+          ],
+          code: "const trainer = { name: 'Misty', type: 'Water' };\nconst { name } = trainer;\nconst copy = { ...trainer, badges: 4 };\nconsole.log(name, copy);"
+        },
+        pro: {
+          points: [
+            "Use Map for dynamic keys and structuredClone for deep cloning.",
+            "Prevent prototype pollution when merging untrusted keys."
+          ],
+          code: "const map = new Map([['k1', 42]]);\nconsole.log(map.get('k1'));"
+        }
+      },
+      {
+        title: "9. Document Object Model (DOM)",
+        time: "05:25:46",
+        starterHtml: "<h3 class='demo-title'>Original Title</h3>\n<button id='change-btn'>Change Text</button>",
+        beginner: {
+          points: [
+            "The DOM lets JavaScript read and update HTML elements and text.",
+            "Select elements and change their textContent."
+          ],
+          code: 'const titleEl = document.querySelector(".demo-title");\ndocument.querySelector("#change-btn").addEventListener("click", () => {\n  titleEl.textContent = "Updated via DOM!";\n});'
+        },
+        intermediate: {
+          points: [
+            "Use addEventListener() and classList.toggle().",
+            "Prefer textContent over innerHTML for plain text."
+          ],
+          code: 'const box = document.querySelector(".demo-title");\ndocument.querySelector("#change-btn").addEventListener("click", () => {\n  box.classList.toggle("highlighted");\n  console.log("Classes:", box.className);\n});'
+        },
+        pro: {
+          points: [
+            "Use event delegation for dynamic elements and batch DOM updates.",
+            "Maintain semantic HTML, focus order, and accessibility."
+          ],
+          code: 'document.body.addEventListener("click", (e) => {\n  if (e.target.id === "change-btn") console.log("Delegated click!");\n});'
+        }
+      },
+      {
+        title: "10. HTML, CSS, and JavaScript Together",
+        time: "06:38:51",
+        starterHtml: "<style>.box { padding: 10px; border: 1px solid #ccc; border-radius: 8px; } .active { background: #fffbeb; border-color: #f5b914; }</style>\n<div class='box' id='status-box'>Counter: <span id='count'>0</span></div>\n<br><button id='inc-btn'>+1</button>",
+        beginner: {
+          points: [
+            "Combine HTML, CSS, and JS so clicking a button shows output.",
+            "Connects UI controls with JavaScript logic."
+          ],
+          code: 'let count = 0;\ndocument.querySelector("#inc-btn").addEventListener("click", () => {\n  count++;\n  document.querySelector("#count").textContent = count;\n  document.querySelector("#status-box").classList.add("active");\n});'
+        },
+        intermediate: {
+          points: [
+            "Update state in JS, render the UI, and style with CSS.",
+            "Keep event handlers concise and predictable."
+          ],
+          code: 'let count = 0;\nconst inc = () => ++count;\ndocument.querySelector("#inc-btn").addEventListener("click", () => {\n  document.querySelector("#count").textContent = inc();\n});'
+        },
+        pro: {
+          points: [
+            "Drive UI cleanly from state and guard against race conditions.",
+            "Keep rendering deterministic and testable."
+          ],
+          code: 'let state = { count: 0 };\nfunction render() { document.querySelector("#count").textContent = String(state.count); }\ndocument.querySelector("#inc-btn").addEventListener("click", () => { state.count++; render(); });\nrender();'
+        }
+      },
+      {
+        title: "11. Arrays and Loops (Part 1 & Part 2)",
+        time: "07:42:28 & 08:43:04",
+        starterHtml: "<ul id='list'></ul>",
+        beginner: {
+          points: [
+            "Arrays store lists inside [ ] separated by commas, like var main = [\"Ash\", \"Misty\", \"Brock\"];.",
+            "Loops repeat code over items in a list."
+          ],
+          code: 'var main = ["Ash", "Misty", "Brock"];\nconst ul = document.querySelector("#list");\nfor (var i = 0; i < main.length; i++) {\n  console.log(main[i]);\n  ul.innerHTML += "<li>" + main[i] + "</li>";\n}'
+        },
+        intermediate: {
+          points: [
+            "Use for...of, .map(), .filter(), and .find().",
+            "Avoid mutating arrays while iterating over them."
+          ],
+          code: "const nums = [1, 2, 3, 4];\nconst filtered = nums.filter((n) => n > 2);\nconsole.log(filtered);"
+        },
+        pro: {
+          points: [
+            "Use .reduce(), Set, or Map for clean aggregations and fast lookups.",
+            "Favor non-mutating transformations where appropriate."
+          ],
+          code: "const sum = [5, 10, 15].reduce((a, b) => a + b, 0);\nconsole.log('Sum:', sum);"
+        }
+      },
+      {
+        title: "12. Advanced Functions (Part 1 & Part 2)",
+        time: "09:28:26 & 10:10:22",
+        starterHtml: "<p id='cb-out'></p>",
+        beginner: {
+          points: [
+            "Functions can be passed into other functions (callbacks), like .forEach().",
+            "Runs a function on each element in an array."
+          ],
+          code: 'const names = ["Brock", "Misty"];\nnames.forEach((p) => console.log(p));\ndocument.querySelector("#cb-out").textContent = names.join(", ");'
+        },
+        intermediate: {
+          points: [
+            "Closures preserve access to outer variables.",
+            "Higher-order functions accept or return functions."
+          ],
+          code: "const byTwo = (fn) => (x) => fn(x * 2);\nconst doubleLog = byTwo((v) => console.log('Result:', v));\ndoubleLog(6);"
+        },
+        pro: {
+          points: [
+            "Use closures intentionally without holding unnecessary references in memory.",
+            "Compose clean, reusable function utilities."
+          ],
+          code: "const tap = (fn) => (v) => { fn(v); return v; };\nconsole.log(tap((x) => console.log('Tapped:', x))(42));"
+        }
+      },
+      {
+        title: "13. Start the Amazon Project and Intro to Git",
+        time: "10:58:57",
+        starterHtml: "<p id='cart-summary'>Cart items: 0</p>",
+        beginner: {
+          points: [
+            "Build a realistic project (like a cart) using variables, arrays, objects, and DOM.",
+            "Git saves commits so you can track changes."
+          ],
+          code: 'const cart = [{ name: "Notebook", qty: 2 }];\nconsole.log("Cart:", cart);\ndocument.querySelector("#cart-summary").textContent = "Items: " + cart[0].qty;'
+        },
+        intermediate: {
+          points: [
+            "Use branches for features and check git diff before committing.",
+            "Write clear, descriptive commit messages."
+          ],
+          code: 'console.log("Workflow: git switch -c feat/notes -> edit -> git commit");'
+        },
+        pro: {
+          points: [
+            "Keep commits atomic, configure .gitignore, and collaborate via PRs.",
+            "Audit history with git log."
+          ],
+          code: 'console.log("Tip: keep small, focused commits with clear messages.");'
+        }
+      },
+      {
+        title: "14. Modules & 15. External Libraries",
+        time: "12:28:00 & 13:56:33",
+        starterHtml: "<p id='mod-out'></p>",
+        beginner: {
+          points: [
+            "Modules (export / import) organize larger programs across multiple files.",
+            "External libraries give ready-made tools you can reuse."
+          ],
+          code: "// Modules (export / import) organize larger programs across multiple files.\nconst tax = 0.12;\nconst total = 100 * (1 + tax);\nconsole.log('Total:', total);\ndocument.querySelector('#mod-out').textContent = 'Total with tax: ' + total;"
+        },
+        intermediate: {
+          points: [
+            "Prefer named exports and evaluate library size and maintenance.",
+            "Manage dependencies and versions carefully."
+          ],
+          code: "function formatPts(n) { return `${n} pts`; }\nconsole.log(formatPts(250));"
+        },
+        pro: {
+          points: [
+            "Avoid circular imports and keep clear module boundaries.",
+            "Vet external libraries for security, tree-shaking, and support."
+          ],
+          code: "console.log('Keep clean module boundaries and avoid circular imports.');"
+        }
+      },
+      {
+        title: "16. Testing & Testing Frameworks",
+        time: "15:34:37 & 15:58:24",
+        starterHtml: "<p id='test-out'></p>",
+        beginner: {
+          points: [
+            "Check that your code returns expected values.",
+            "Test normal cases and edge cases."
+          ],
+          code: 'function plusTen(n) { return n + 10; }\nconst passed = plusTen(2) === 12;\nconsole.log("Test passed:", passed);\ndocument.querySelector("#test-out").textContent = passed ? "All checks passed!" : "Check failed";'
+        },
+        intermediate: {
+          points: [
+            "Use testing frameworks to run structured assertions automatically.",
+            "Focus unit tests on core logic and edge cases."
+          ],
+          code: "function assertEqual(actual, expected, label) {\n  console.log(label, actual === expected ? 'PASS' : `FAIL (${actual} !== ${expected})`);\n}\nassertEqual(2 + 2, 4, 'Addition');"
+        },
+        pro: {
+          points: [
+            "Layer unit, integration, and end-to-end tests around key behavior.",
+            "Avoid brittle tests coupled to internal implementation details."
+          ],
+          code: "console.log('Test empty inputs, boundaries, and error cases.');"
+        }
+      },
+      {
+        title: "17. Object-Oriented Programming, Classes & Inheritance",
+        time: "17:36:30, 18:06:09 & 18:51:50",
+        starterHtml: "<p id='oop-out'></p>",
+        beginner: {
+          points: [
+            "Classes (class, constructor, extends) provide clean syntax for creating reusable object blueprints.",
+            "Inheritance lets child classes reuse parent features."
+          ],
+          code: 'class Hero {\n  constructor(name) { this.name = name; }\n}\nconst h = new Hero("Nova");\nconsole.log(h.name);\ndocument.querySelector("#oop-out").textContent = "Hero: " + h.name;'
+        },
+        intermediate: {
+          points: [
+            "Use constructor(), extends, and super() in classes.",
+            "Compare classes with plain objects and functions."
+          ],
+          code: "class Hero {\n  constructor(name) { this.name = name; }\n}\nclass Ranger extends Hero {\n  greet() { return `Hi, I'm ${this.name}`; }\n}\nconst r = new Ranger('Kai');\nconsole.log(r.greet());"
+        },
+        pro: {
+          points: [
+            "Favor composition over deep inheritance when appropriate.",
+            "Use private fields (#) to encapsulate internal state."
+          ],
+          code: "class Vault {\n  #secret = 0;\n  set(v) { this.#secret = v; return this.#secret; }\n}\nconst v = new Vault();\nconsole.log(v.set(99));"
+        }
+      },
+      {
+        title: "18. Backend, Callbacks, Promises, fetch & Async Await",
+        time: "19:32:59, 20:30:57 & 21:12:47",
+        starterHtml: "<p id='async-out'>Loading...</p>",
+        beginner: {
+          points: [
+            "fetch() loads data from a server/API.",
+            "async and await make waiting for data easier to read."
+          ],
+          code: 'async function fakeApi() {\n  return new Promise((resolve) => setTimeout(() => resolve("Data loaded!"), 300));\n}\n(async () => {\n  const msg = await fakeApi();\n  console.log(msg);\n  document.querySelector("#async-out").textContent = msg;\n})();'
+        },
+        intermediate: {
+          points: [
+            "Use try / catch with async / await and verify res.ok.",
+            "Understand Promise states (pending, fulfilled, rejected)."
+          ],
+          code: "async function demo() {\n  try {\n    const data = await Promise.resolve({ ok: true, items: 3 });\n    console.log('Success:', data);\n  } catch (e) {\n    console.error(e);\n  }\n}\ndemo();"
+        },
+        pro: {
+          points: [
+            "Run independent promises in parallel with Promise.all / Promise.allSettled.",
+            "Support cancellation via AbortController and handle timeouts/retries."
+          ],
+          code: "Promise.all([Promise.resolve(1), Promise.resolve(2)]).then((res) => console.log('Parallel:', res));"
+        }
+      },
+      {
+        title: "Next Steps After This Course",
+        time: "22:14:09",
+        starterHtml: "<p id='next-out'>Keep building!</p>",
+        beginner: {
+          points: [
+            "Keep building small projects and practicing every week.",
+            "Use DevTools to debug and learn as you go."
+          ],
+          code: 'console.log("Build mini apps and keep practicing!");'
+        },
+        intermediate: {
+          points: [
+            "Ship full projects using modules, APIs, and Git.",
+            "Read docs and break problems into small steps."
+          ],
+          code: 'console.log("Plan -> build -> test -> commit");'
+        },
+        pro: {
+          points: [
+            "Grow into TypeScript, automated testing, performance, and system design.",
+            "Build real-world software and iterate continuously."
+          ],
+          code: 'console.log("Ship -> measure -> refine");'
+        }
+      }
+    ];
+
+    const STORAGE_KEY = "js_skill_custom_notes_v1";
+    let activeLevel = "beginner";
+    let activeLessonIdx = 0;
+    let activeMode = "notes"; // "notes" | "try"
+    let draftJsByKey = {};
+    let draftHtmlByKey = {};
+
+    function loadCustomNotes() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : { beginner: [], intermediate: [], pro: [] };
+      } catch {
+        return { beginner: [], intermediate: [], pro: [] };
+      }
+    }
+
+    function saveCustomNotes(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    let customNotesByLevel = loadCustomNotes();
+
+    function cap(str) {
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function getDraftKey() {
+      return `${activeLevel}_${activeLessonIdx}`;
+    }
+
+    function getCurrentJsCode() {
+      const key = getDraftKey();
+      if (draftJsByKey[key] !== undefined) return draftJsByKey[key];
+      return lessons[activeLessonIdx][activeLevel].code;
+    }
+
+    function getCurrentHtmlCode() {
+      const key = getDraftKey();
+      if (draftHtmlByKey[key] !== undefined) return draftHtmlByKey[key];
+      return lessons[activeLessonIdx].starterHtml || "<div>Preview area</div>";
+    }
+
+    function renderSidebar() {
+      const list = document.getElementById("lesson-list");
+      document.getElementById("sidebar-subtitle").textContent = `${cap(activeLevel)} Page • All Lessons`;
+      list.innerHTML = "";
+
+      lessons.forEach((lesson, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "note-item" + (idx === activeLessonIdx ? " active" : "");
+        btn.innerHTML = `
+          <span class="note-item-title">${escapeHtml(lesson.title)}</span>
+          <span class="note-item-sub">${lesson.time} • ${cap(activeLevel)}</span>
+        `;
+        btn.onclick = () => selectLesson(idx, idx > activeLessonIdx ? "fwd" : "back");
+        list.appendChild(btn);
+      });
+    }
+
+    function renderCustomNotesList() {
+      const list = customNotesByLevel[activeLevel] || [];
+      if (list.length === 0) {
+        return `<p style="font-size:0.86rem;color:var(--muted);">No custom ${cap(activeLevel)} notes added yet.</p>`;
+      }
+
+      return list
+        .map(
+          (item) => `
+          <div class="custom-note-card">
+            <div>
+              <div class="custom-note-title">${escapeHtml(item.topic)}</div>
+              <div class="custom-note-body">${escapeHtml(item.body)}</div>
+            </div>
+            <button type="button" class="delete-btn" onclick="deleteCustomNote('${item.id}')">Delete</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function buildPreviewSrcDoc(htmlCode, jsCode) {
+      return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 14px;
+      color: #1c1c1e;
+      margin: 0;
+    }
+    button {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid #d1d1d6;
+      background: #f5b914;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .highlighted {
+      color: #b45309;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  ${htmlCode}
+  <script>
+    (function() {
+      function sendLog(type, args) {
+        const text = args.map((arg) => {
+          if (typeof arg === "object" && arg !== null) {
+            try { return JSON.stringify(arg, null, 2); } catch { return String(arg); }
+          }
+          return String(arg);
+        }).join(" ");
+        parent.postMessage({ source: "notes-preview", type, text }, "*");
+      }
+
+      const origLog = console.log;
+      const origWarn = console.warn;
+      const origError = console.error;
+
+      console.log = (...args) => { origLog(...args); sendLog("log", args); };
+      console.warn = (...args) => { origWarn(...args); sendLog("warn", args); };
+      console.error = (...args) => { origError(...args); sendLog("error", args); };
+
+      window.addEventListener("error", (e) => {
+        sendLog("error", ["Error: " + e.message]);
+      });
+
+      try {
+        ${jsCode}
+      } catch (err) {
+        sendLog("error", ["Runtime Error: " + err.message]);
+      }
+    })();
+  <\/script>
+</body>
+</html>`;
+    }
+
+    function runPlayground() {
+      const jsEditor = document.getElementById("js-editor");
+      const htmlEditor = document.getElementById("html-editor");
+      const consoleBox = document.getElementById("preview-console");
+      const frame = document.getElementById("website-preview");
+      if (!jsEditor || !htmlEditor || !consoleBox || !frame) return;
+
+      const key = getDraftKey();
+      draftJsByKey[key] = jsEditor.value;
+      draftHtmlByKey[key] = htmlEditor.value;
+
+      consoleBox.textContent = "";
+      frame.srcdoc = buildPreviewSrcDoc(htmlEditor.value, jsEditor.value);
+    }
+
+    function resetPlayground() {
+      const key = getDraftKey();
+      delete draftJsByKey[key];
+      delete draftHtmlByKey[key];
+      renderPage("fwd");
+    }
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.source !== "notes-preview") return;
+      const consoleBox = document.getElementById("preview-console");
+      if (!consoleBox) return;
+      const prefix = event.data.type === "error" ? "[ERR] " : event.data.type === "warn" ? "[WARN] " : "> ";
+      consoleBox.textContent += prefix + event.data.text + "\n";
+    });
+
+    function renderPlaygroundSection() {
+      const jsVal = escapeHtml(getCurrentJsCode());
+      const htmlVal = escapeHtml(getCurrentHtmlCode());
+
+      return `
+        <section class="playground-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Write &amp; Try Your Code</h3>
+              <div class="btn-row">
+                <button type="button" class="btn-primary" onclick="runPlayground()">Run Code</button>
+                <button type="button" class="btn-secondary" onclick="resetPlayground()">Reset Starter</button>
+              </div>
+            </div>
+            <label for="js-editor" style="font-size:0.8rem;font-weight:600;color:var(--muted);">JavaScript Code</label>
+            <textarea id="js-editor" class="editor-area">${jsVal}</textarea>
+            <label for="html-editor" style="font-size:0.8rem;font-weight:600;color:var(--muted);">Page HTML (for DOM / UI practice)</label>
+            <textarea id="html-editor" class="mini-html-input">${htmlVal}</textarea>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h3>Live Code Website Preview</h3>
+              <span style="font-size:0.76rem;color:var(--muted);">Sandboxed Browser Output</span>
+            </div>
+            <iframe id="website-preview" class="preview-frame" sandbox="allow-scripts" title="Live code website preview"></iframe>
+            <label style="font-size:0.8rem;font-weight:600;color:var(--muted);">Console Output</label>
+            <div id="preview-console" class="console-box"></div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderPage(direction = "fwd") {
+      const lesson = lessons[activeLessonIdx];
+      const tierData = lesson[activeLevel];
+      const view = document.getElementById("page-view");
+      const levelName = cap(activeLevel);
+
+      document.getElementById("page-indicator").textContent =
+        `${levelName} • ${activeMode === "try" ? "Try & Preview" : "Notes"} • Lesson ${activeLessonIdx + 1} of ${lessons.length}`;
+
+      document.getElementById("mode-notes-btn").classList.toggle("active", activeMode === "notes");
+      document.getElementById("mode-try-btn").classList.toggle("active", activeMode === "try");
+
+      const bullets = tierData.points.map((pt) => `<li>${escapeHtml(pt)}</li>`).join("");
+
+      const mainContent =
+        activeMode === "try"
+          ? `
+            <section class="note-box">
+              <h2>Quick Reminder — ${levelName}</h2>
+              <ul>${bullets}</ul>
+            </section>
+            ${renderPlaygroundSection()}
+          `
+          : `
+            <section class="note-box">
+              <h2>${levelName} Notes</h2>
+              <ul>${bullets}</ul>
+              <pre><code>${escapeHtml(tierData.code)}</code></pre>
+              <div class="btn-row" style="margin-top:12px;">
+                <button type="button" class="btn-primary" onclick="switchMode('try')">Try This Code in Live Preview →</button>
+              </div>
+            </section>
+
+            <section class="custom-section">
+              <h3>Add More Notes to ${levelName} Page</h3>
+              <form class="add-form" onsubmit="addCustomNote(event)">
+                <input type="text" id="custom-topic" placeholder="Note title or topic (e.g., My Array Trick)" required />
+                <textarea id="custom-body" placeholder="Write your extra note or code snippet here..."></textarea>
+                <button type="submit" class="btn-primary">Add to ${levelName} Notes</button>
+              </form>
+              <div id="custom-notes-container">${renderCustomNotesList()}</div>
+            </section>
+          `;
+
+      view.innerHTML = `
+        <div class="page-meta">${levelName} Notebook Page • Timestamp ${lesson.time}</div>
+        <div class="page-title">
+          <span>${escapeHtml(lesson.title)}</span>
+          <span class="pill-tag">${levelName} Level</span>
+        </div>
+
+        ${mainContent}
+
+        <div class="pager">
+          <button type="button" class="pager-btn" onclick="selectLesson(${activeLessonIdx - 1}, 'back')" ${activeLessonIdx === 0 ? "disabled" : ""}>
+            ← Previous Lesson
+          </button>
+          <span style="font-size:0.84rem;color:var(--muted);">${levelName} • ${activeLessonIdx + 1} / ${lessons.length}</span>
+          <button type="button" class="pager-btn" onclick="selectLesson(${activeLessonIdx + 1}, 'fwd')" ${activeLessonIdx === lessons.length - 1 ? "disabled" : ""}>
+            Next Lesson →
+          </button>
+        </div>
+      `;
+
+      if (activeMode === "try") {
+        runPlayground();
+      }
+
+      view.classList.remove("turn-fwd", "turn-back");
+      void view.offsetWidth;
+      view.classList.add(direction === "back" ? "turn-back" : "turn-fwd");
+    }
+
+    function switchMode(mode) {
+      activeMode = mode;
+      renderPage("fwd");
+    }
+
+    function openLevelPage(level) {
+      activeLevel = level;
+      document.querySelectorAll(".level-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.level === level);
+      });
+      renderSidebar();
+      renderPage("fwd");
+    }
+
+    function selectLesson(idx, direction = "fwd") {
+      if (idx < 0 || idx >= lessons.length) return;
+      activeLessonIdx = idx;
+      renderSidebar();
+      renderPage(direction);
+    }
+
+    function addCustomNote(event) {
+      event.preventDefault();
+      const topicEl = document.getElementById("custom-topic");
+      const bodyEl = document.getElementById("custom-body");
+      const topic = topicEl.value.trim();
+      const body = bodyEl.value.trim();
+      if (!topic && !body) return;
+
+      const entry = {
+        id: String(Date.now()),
+        topic: topic || "Untitled Note",
+        body: body
+      };
+
+      customNotesByLevel[activeLevel].unshift(entry);
+      saveCustomNotes(customNotesByLevel);
+
+      topicEl.value = "";
+      bodyEl.value = "";
+      document.getElementById("custom-notes-container").innerHTML = renderCustomNotesList();
+    }
+
+    function deleteCustomNote(id) {
+      customNotesByLevel[activeLevel] = customNotesByLevel[activeLevel].filter((n) => n.id !== id);
+      saveCustomNotes(customNotesByLevel);
+      document.getElementById("custom-notes-container").innerHTML = renderCustomNotesList();
+    }
+
+    renderSidebar();
+    renderPage("fwd");
+  </script>
+</body>
+</html>
